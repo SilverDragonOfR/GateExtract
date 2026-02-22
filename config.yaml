@@ -1,0 +1,68 @@
+# GATE Score Extractor – configuration
+# Override any key; missing keys use defaults below.
+
+# ---------------------------------------------------------------------------
+# Paths (defaults used when not overridden by CLI)
+# ---------------------------------------------------------------------------
+paths:
+  data_root: "data"           # Root folder containing one subfolder per candidate
+  output_dir: "output"        # Where to write output/<candidate_id>/
+
+# ---------------------------------------------------------------------------
+# PDF discovery (per candidate folder)
+# ---------------------------------------------------------------------------
+pdf:
+  question_paper_pattern: "*questionPaper*.pdf"
+  answer_key_pattern: "*answerKey*.pdf"
+  # Fallback: also match if name contains these words (case-insensitive)
+  question_paper_contains: ["question", "paper"]
+  answer_key_contains: ["answer", "key"]
+
+# ---------------------------------------------------------------------------
+# Scoring rules
+# ---------------------------------------------------------------------------
+scoring:
+  # Wrong MCQ penalty = -marks/negative_marking_divisor (e.g. 3 → -1/3 for 1-mark)
+  negative_marking_divisor: 3
+  # For 2-mark wrong MCQ: penalty = wrong_2mark_mcq_numerator / divisor (e.g. 2/3)
+  wrong_2mark_mcq_numerator: 2
+  # MSQ: full marks only if exactly correct set selected; else 0
+  # NAT: full marks if value in [min,max]; else 0
+
+# ---------------------------------------------------------------------------
+# Output files (names under output/<candidate_id>/)
+# ---------------------------------------------------------------------------
+output:
+  parsed_response: "01_parsed_response.json"
+  question_paper: "02_question_paper.json"
+  answer_key: "03_answer_key.json"
+  mapped_attempts: "04_mapped_attempts.json"
+  score: "05_score.json"
+
+# ---------------------------------------------------------------------------
+# Logging
+# ---------------------------------------------------------------------------
+logging:
+  # Level: DEBUG | INFO | WARNING | ERROR (overridden by -v/--verbose or --log-level)
+  level: "INFO"
+  # Format: "simple" (level + message) | "standard" (timestamp + level + name + message)
+  format: "standard"
+  # Optional: write logs to file as well (leave null to disable)
+  file: null
+  # Quiet third-party loggers (pdfplumber, PIL, etc.) unless verbose
+  quiet_third_party: true
+
+# ---------------------------------------------------------------------------
+# HTML / response parsing (optional tweaks)
+# ---------------------------------------------------------------------------
+html:
+  # Classes used to find question blocks (regex patterns)
+  question_block_classes: ["question-pnl", "qstn-row", "grp-cntnr", "questionRowTbl", "menu-tbl"]
+  # Classes that indicate selected option
+  selected_option_classes: ["rightans", "wrngans", "selected", "marked", "chosen", "tick", "cross", "check"]
+
+# ---------------------------------------------------------------------------
+# Filename conventions (for reference; parsed in code)
+# ---------------------------------------------------------------------------
+# Question image: *<qno>q.png or *<qno>qv1.png  → master_qno
+# Option image:   *<qno><option>.png (option A–D) → master_qno + option letter
