@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 CLI entrypoint for GATE Score Extractor.
-Run: python run_pipeline.py --help
+Run: python main.py --help
 """
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ def main() -> None:
     default_output = config.get("paths_output_dir", "output")
 
     parser = argparse.ArgumentParser(
-        prog="run_pipeline.py",
+        prog="main.py",
         description="GATE Score Extractor – parse response HTML, match to question paper by filenames, score (no OCR).",
         epilog="""
 Examples:
@@ -58,7 +58,7 @@ Examples:
   %(prog)s data --output results
   %(prog)s --config my_config.yaml -v
   %(prog)s --help
-        """.strip() % {"prog": "run_pipeline.py"},
+        """.strip() % {"prog": "main.py"},
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(

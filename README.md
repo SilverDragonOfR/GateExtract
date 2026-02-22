@@ -9,7 +9,7 @@ Python pipeline to extract and score GATE exam results from per-candidate HTML r
 ### Get help
 
 ```bash
-python run_pipeline.py --help
+python main.py --help
 ```
 
 Shows all options, defaults, and examples.
@@ -27,7 +27,7 @@ Shows all options, defaults, and examples.
 3. **Run the pipeline**:
 
    ```bash
-   python run_pipeline.py
+   python main.py
    ```
 
    This clears `output/`, uses `data` as the data root, and writes results under `output/<candidate_id>/`.
@@ -49,22 +49,22 @@ Shows all options, defaults, and examples.
 
 ```bash
 # Default: data root = data, output = output
-python run_pipeline.py
+python main.py
 
 # Show all options
-python run_pipeline.py --help
+python main.py --help
 
 # Custom data and output
-python run_pipeline.py C:\path\to\candidates --output results
+python main.py C:\path\to\candidates --output results
 
 # Verbose (DEBUG) logging
-python run_pipeline.py data -v
+python main.py data -v
 
 # Quiet (only warnings and errors)
-python run_pipeline.py data -q
+python main.py data -q
 
 # Custom config and log file
-python run_pipeline.py data --config my_config.yaml --log-file logs/pipeline.log
+python main.py data --config my_config.yaml --log-file logs/pipeline.log
 ```
 
 ### Optional: virtual environment
@@ -74,7 +74,38 @@ python -m venv .venv
 .venv\Scripts\activate   # Windows
 # source .venv/bin/activate   # Linux / macOS
 pip install -r requirements.txt
-python run_pipeline.py data
+python main.py data
+```
+
+### Docker
+
+Build and run with Docker Compose (data in `./data`, output in `./output`):
+
+```bash
+docker compose up --build
+```
+
+Or run once with custom paths:
+
+```bash
+docker compose run --rm gateextract /data --output /output -v
+```
+
+Set `GATE_DATA_PATH` and `GATE_OUTPUT_PATH` to use different host folders. See `docker-compose.yml` and `Dockerfile` for details.
+
+### Windows .exe installer
+
+To build a standalone `GateExtract.exe` (no Python required on target machine):
+
+1. Install project dependencies: `pip install -r requirements.txt`
+2. Run from project root (build scripts and output live in `dist/`):
+   - **PowerShell:** `.\dist\build_exe.ps1`
+   - **CMD:** `dist\build_exe.bat`
+
+The executable is created at `dist\GateExtract.exe`. Usage:
+
+```bash
+GateExtract.exe [data_folder] [--output DIR] [--config FILE] [-v]
 ```
 
 ---
@@ -215,7 +246,7 @@ logging:
 
 ```
 GateExtract/
-├── run_pipeline.py      # CLI: python run_pipeline.py [data] [-o output] [--help]
+├── main.py      # CLI: python main.py [data] [-o output] [--help]
 ├── config.yaml          # Config: paths, pdf, scoring, output, logging (see Config section)
 ├── requirements.txt
 ├── README.md

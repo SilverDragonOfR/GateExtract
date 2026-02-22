@@ -1,0 +1,24 @@
+# GATE Score Extractor – Docker Compose
+# Usage:
+#   docker compose up --build
+#   Or: docker compose run --rm gateextract [data_folder] [--output /output]
+# Data: place candidate folders under ./data (or set GATE_DATA_PATH).
+# Output: results written to ./output (or set GATE_OUTPUT_PATH).
+
+services:
+  gateextract:
+    build: .
+    image: gateextract:latest
+    container_name: gateextract
+    volumes:
+      # Mount data folder (candidate folders with HTML + PDFs)
+      - ${GATE_DATA_PATH:-./data}:/data:ro
+      # Mount output folder (writable)
+      - ${GATE_OUTPUT_PATH:-./output}:/output
+      # Optional: uncomment to use host config.yaml
+      # - ./config.yaml:/app/config.yaml:ro
+    environment:
+      - PYTHONUNBUFFERED=1
+    # Override CMD to pass custom args, e.g.:
+    # command: ["/data", "--output", "/output", "-v"]
+    command: ["/data", "--output", "/output"]
