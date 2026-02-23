@@ -1,6 +1,8 @@
 """
-Extract text from questionPaper.pdf and answerKey.pdf (per candidate folder).
-Filters section headers and header/footer text; robust answer-key line parsing.
+Extract from questionPaper.pdf and answerKey.pdf (per candidate folder).
+- questionPaper.pdf: only marks are extracted (parsing "Q.x – Q.y Carry ONE/TWO marks Each" lines).
+  No question text, stems, or options are extracted.
+- answerKey.pdf: full answer key parsing (Q. No., type, key).
 """
 from __future__ import annotations
 
@@ -19,7 +21,34 @@ _STEM_CLEAN_PATTERNS = [
     re.compile(r"Humanities\s+&\s+Social\s+Sciences\s*\(\s*XH\s*\)", re.I),
     re.compile(r"\d+\s+of\s+\d+", re.I),  # "2 of 48" etc.
 ]
+
+# Junk to remove from full question paper text (before parsing marks and blocks):
+# - END OF QUESTION PAPER, Organizing Institute, Page N of M (also in _STEM_CLEAN)
+# - Q.x – Q.y MCQ / MSQ / NAT lines that do NOT carry marks info
+# - GATE subject/paper names e.g. Biotechnology (BT), Psychology (XH-C5), General Aptitude (GA)
+_QP_FULLTEXT_CLEAN_PATTERNS = [
+    re.compile(r"END\s+OF\s+QUESTION\s+PAPER", re.I),
+    re.compile(r"Organizing\s+Institute\s*:\s*[^\n]+", re.I),
+    re.compile(r"Page\s+\d+\s+of\s+\d+(?:\s+of\s+\d+)?", re.I),
+    # Q.36 – Q.40 MCQ, Q.41 – Q.65 MSQ / NAT, Q.41 – Q.45 MSQ (range + type only, no "Carry")
+    re.compile(r"Q\.\s*\d+\s*[–\-]\s*Q\.\s*\d+\s+(?:MCQ|MSQ(?:\s*/\s*NAT)?)\s*(?:\s*/\s*NAT)?\s*\n?", re.I),
+    # GATE subject/paper names e.g. "Biotechnology (BT)", "General Aptitude (GA)" - exclude (MCQ)/(MSQ)/(NAT)
+    re.compile(
+        r"[A-Za-z][A-Za-z0-9\s&'\-]+\(\s*(?!MCQ|MSQ|NAT)(?:[A-Z]{2}(?:\s*-\s*[A-Z0-9]+)?)\s*\)",
+        re.I,
+    ),
+]
 _OPTION_JUNK = re.compile(r"Organizing\s+Institute|Page\s+\d+\s+of", re.I)
+
+
+def _clean_question_paper_full_text(text: str) -> str:
+    """Remove junk lines from full question paper text before parsing marks and blocks."""
+    if not text:
+        return ""
+    for pat in _QP_FULLTEXT_CLEAN_PATTERNS:
+        text = pat.sub("\n", text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return text
 
 
 def _clean_stem(text: str) -> str:
@@ -37,10 +66,12 @@ def _is_section_header_only(block: str) -> bool:
     s = block.strip()
     if not s or len(s) < 3:
         return True
-    # Section range line: "– Q.5 Carry ONE mark Each" or "Carry TWO marks Each"
-    if re.match(r"^[–\-]?\s*Q\.\s*\d+\s+Carry\s+(ONE|TWO)\s+mark", s, re.I):
+    # Section range: full line "Q.1 – Q.5 Carry ONE mark Each" or continuation "– Q.5 Carry ..." or "Carry TWO marks Each"
+    if re.match(r"^Q\.\s*\d+\s*[–\-]\s*Q\.\s*\d+\s+Carry\s+(ONE|TWO)\s+marks?\s+Each(?:\s*\((?:MCQ|MSQ)\))?\s*$", s, re.I):
         return True
-    if re.match(r"^Carry\s+(ONE|TWO)\s+marks?\s+Each\s*$", s, re.I):
+    if re.match(r"^[–\-]\s*Q\.\s*\d+\s+Carry\s+(ONE|TWO)\s+marks?\s+Each(?:\s*\((?:MCQ|MSQ)\))?\s*$", s, re.I):
+        return True
+    if re.match(r"^Carry\s+(ONE|TWO)\s+marks?\s+Each(?:\s*\((?:MCQ|MSQ)\))?\s*$", s, re.I):
         return True
     if re.match(r"^[–\-]\s*$", s):
         return True
@@ -48,14 +79,16 @@ def _is_section_header_only(block: str) -> bool:
 
 
 def _strip_leading_section_headers(block: str) -> str:
-    """Remove leading lines that are section headers (Q.x – Q.y Carry ... / Carry ... Each)."""
+    """Remove leading lines that are section headers (Q.x – Q.y Carry ... Each or ... Each (MCQ)/(MSQ))."""
     lines = block.split("\n")
     out = []
     for line in lines:
         s = line.strip()
-        if re.match(r"^[–\-]?\s*Q\.\s*\d+\s+Carry\s+(ONE|TWO)\s+mark", s, re.I):
+        if re.match(r"^Q\.\s*\d+\s*[–\-]\s*Q\.\s*\d+\s+Carry\s+(ONE|TWO)\s+marks?\s+Each(?:\s*\((?:MCQ|MSQ)\))?\s*$", s, re.I):
             continue
-        if re.match(r"^Carry\s+(ONE|TWO)\s+marks?\s+Each\s*$", s, re.I):
+        if re.match(r"^[–\-]\s*Q\.\s*\d+\s+Carry\s+(ONE|TWO)\s+marks?\s+Each(?:\s*\((?:MCQ|MSQ)\))?\s*$", s, re.I):
+            continue
+        if re.match(r"^Carry\s+(ONE|TWO)\s+marks?\s+Each(?:\s*\((?:MCQ|MSQ)\))?\s*$", s, re.I):
             continue
         if s == "–" or s == "-":
             continue
@@ -78,73 +111,34 @@ def find_pdfs(folder: str | Path, qp_pattern: str = "*questionPaper*.pdf", ak_pa
     return (qp, ak)
 
 
-def extract_question_paper(pdf_path: Path) -> list[dict[str, Any]]:
+def extract_marks_from_question_paper(pdf_path: Path) -> dict[int, int]:
     """
-    Extract questions in paper order. Excludes section headers and cleans stems/options.
-    Returns list of { qno, stem, options, marks, type }.
+    Extract only question marks from questionPaper.pdf by parsing lines like:
+    Q.36 – Q.65 Carry TWO marks Each
+    Q.1 – Q.5 Carry ONE mark Each
+    Q.11 – Q.35 Carry ONE mark Each (MCQ)
+    Q.27 – Q.30 Carry ONE mark Each (MSQ)
+    Returns dict mapping question number -> marks (1 or 2). Questions not found default to 1.
     """
-    questions: list[dict[str, Any]] = []
     marks_map: dict[int, int] = {}
-    current_marks = 1
+    if not pdf_path or not pdf_path.exists():
+        return marks_map
     with pdfplumber.open(pdf_path) as pdf:
         full_text = ""
         for page in pdf.pages:
             full_text += page.extract_text() or ""
             full_text += "\n"
-    # Marks from "Q.x – Q.y Carry ONE mark" / "Carry TWO marks Each"
-    for m in re.finditer(r"Q\.\s*(\d+)\s*[–\-]\s*Q\.\s*(\d+)\s+Carry\s+(ONE|TWO)\s+mark", full_text, re.I):
+    full_text = _clean_question_paper_full_text(full_text)
+    for m in re.finditer(
+        r"Q\.\s*(\d+)\s*[–\-]\s*Q\.\s*(\d+)\s+Carry\s+(ONE|TWO)\s+marks?\s+Each(?:\s*\((?:MCQ|MSQ)\))?",
+        full_text,
+        re.I,
+    ):
         start_q, end_q = int(m.group(1)), int(m.group(2))
-        current_marks = 1 if "ONE" in m.group(3).upper() else 2
+        mark = 1 if "ONE" in m.group(3).upper() else 2
         for qno in range(start_q, end_q + 1):
-            marks_map[qno] = current_marks
-    for m in re.finditer(r"Carry\s+(ONE|TWO)\s+marks?\s+Each", full_text, re.I):
-        current_marks = 1 if "ONE" in m.group(1).upper() else 2
-    # Question blocks: "Q.1" ... until next "Q.2"
-    q_pattern = re.compile(r"Q\.\s*(\d+)\s*(.*?)(?=Q\.\s*\d+|$)", re.S | re.I)
-    for m in q_pattern.finditer(full_text):
-        qno = int(m.group(1))
-        block = m.group(2).strip()
-        block = _strip_leading_section_headers(block)
-        if _is_section_header_only(block):
-            continue
-        # Options (A) (B) (C) (D) or A. B. C. D. When option has image only, PDF may give header/footer as "text" -> use ""
-        options = re.findall(r"\(([A-D])\)\s*([^\n(]+)|([A-D])\.\s*([^\n]+)", block)
-        opt_texts = []
-        for g in options:
-            if g[0]:
-                raw = g[1].strip()
-                txt = _clean_stem(raw)
-                if _OPTION_JUNK.search(txt) or _OPTION_JUNK.search(raw):
-                    txt = ""
-                opt_texts.append({"key": g[0], "text": txt or ""})
-            elif g[2]:
-                raw = g[3].strip()
-                txt = _clean_stem(raw)
-                if _OPTION_JUNK.search(txt) or _OPTION_JUNK.search(raw):
-                    txt = ""
-                opt_texts.append({"key": g[2], "text": txt or ""})
-        stem = block
-        for o in opt_texts:
-            stem = stem.replace(f"({o['key']})", "").replace(o["text"], "").strip()
-        stem = _clean_stem(stem)
-        if not stem and not opt_texts:
-            continue
-        questions.append({
-            "master_qno": qno,
-            "stem": stem or block[:300],
-            "master_options": opt_texts,
-            "marks": marks_map.get(qno, current_marks),
-            "type": "MCQ",
-            "negative_true": True,
-        })
-    questions.sort(key=lambda x: x["master_qno"])
-    if not questions and full_text:
-        max_q = 0
-        for m in re.finditer(r"Q\.\s*(\d+)", full_text):
-            max_q = max(max_q, int(m.group(1)))
-        for qno in range(1, max_q + 1):
-            questions.append({"master_qno": qno, "stem": "", "master_options": [], "marks": 1, "type": "MCQ", "negative_true": True})
-    return questions
+            marks_map[qno] = mark
+    return marks_map
 
 
 def _parse_answer_key_line(line: str) -> dict[str, Any] | None:
@@ -177,11 +171,17 @@ def _parse_answer_key_line(line: str) -> dict[str, Any] | None:
                 key = t
                 break
     elif qtype == "MSQ":
-        # All letters A-D found in rest (handles "Sec2 A;C" or "A;C;D")
-        key = re.findall(r"[A-Da-d]", rest)
-        key = list(dict.fromkeys([c.upper() for c in key]))  # unique, order preserved
-        if not key:
-            key = []
+        # Correct options are in the last column only (e.g. "A" or "B;C"). Do not take letters from
+        # earlier columns like category "BT", which would wrongly add "B" for "30 MSQ BT A".
+        tokens = rest.split()
+        key = []
+        if tokens:
+            last = tokens[-1].upper().strip(".,;")
+            for part in last.replace(";", " ").split():
+                part = part.strip(".,;")
+                if len(part) == 1 and part in "ABCD":
+                    key.append(part)
+            key = list(dict.fromkeys(key))  # unique, order preserved
     else:  # NAT
         range_m = re.search(r"([\d.-]+)\s+to\s+([\d.-]+)", rest)
         if range_m:
@@ -221,40 +221,25 @@ def load_question_paper_and_answer_key(
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """
     Find and load question paper + answer key from folder.
-    Returns (question_paper, answer_key). Merge type from answer_key into question_paper.
+    Questions/answers come from answerKey.pdf; marks come from questionPaper.pdf only
+    (parsing lines like "Q.1 – Q.5 Carry ONE mark Each"). No question text is extracted from questionPaper.pdf.
+    Returns (question_paper, answer_key). question_paper has one row per answer_key with marks from QP PDF.
     """
     folder = Path(folder)
     qp_path, ak_path = find_pdfs(folder, qp_pattern, ak_pattern)
-    raw_paper = extract_question_paper(qp_path) if qp_path and qp_path.exists() else []
+    marks_map = extract_marks_from_question_paper(qp_path) if qp_path else {}
     answer_key = extract_answer_key(ak_path) if ak_path and ak_path.exists() else []
-    # Align question_paper to answer_key: one question per answer_key row (dedupe by master_qno)
     question_paper = []
-    if answer_key:
-        seen_qno: set[int] = set()
-        by_qno: dict[int, dict[str, Any]] = {}
-        for q in raw_paper:
-            qno = q.get("master_qno")
-            if qno is not None and qno not in seen_qno:
-                seen_qno.add(qno)
-                by_qno[qno] = dict(q)
-        for a in answer_key:
-            qno = a["master_qno"]
-            qtype = a["type"]
-            neg = qtype == "MCQ"
-            if qno in by_qno:
-                q = by_qno[qno]
-                q["type"] = qtype
-                q["negative_true"] = neg
-                question_paper.append(q)
-            else:
-                question_paper.append({
-                    "master_qno": qno,
-                    "stem": "",
-                    "master_options": [],
-                    "marks": 1,
-                    "type": qtype,
-                    "negative_true": neg,
-                })
-    elif raw_paper:
-        question_paper = raw_paper
+    for a in answer_key:
+        qno = a["master_qno"]
+        qtype = a["type"]
+        neg = qtype == "MCQ"
+        question_paper.append({
+            "master_qno": qno,
+            "stem": "",
+            "master_options": [],
+            "marks": marks_map.get(qno, 1),
+            "type": qtype,
+            "negative_true": neg,
+        })
     return question_paper, answer_key

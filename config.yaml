@@ -36,8 +36,7 @@ output:
   parsed_response: "01_parsed_response.json"
   question_paper: "02_question_paper.json"
   answer_key: "03_answer_key.json"
-  mapped_attempts: "04_mapped_attempts.json"
-  score: "05_score.json"
+  score: "04_score.json"
 
 # ---------------------------------------------------------------------------
 # Logging

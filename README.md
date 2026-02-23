@@ -155,8 +155,7 @@ For each candidate `<id>`, the pipeline creates `output/<id>/` with:
 | **01_parsed_response.json** | `candidate_details`, `questions` (each: `response_qno`, `chosen_option`, `response_given_answer`, `master_qno`, `master_chosen_option`, `master_given_answer`), `html_path`. |
 | **02_question_paper.json** | Root `questions`: list of `{ master_qno, stem, master_options, type, marks, negative_true }`. `master_options` entries are `{ key, text }`; `text` is `""` when the option is image-only in the PDF (no text extracted). |
 | **03_answer_key.json** | Root `answer_key`: list of `{ master_qno, type, correct_options }` (MCQ: string, MSQ: list, NAT: `{ min, max }`). |
-| **04_mapped_attempts.json** | Root `mapped_attempts`: list of `{ master_qno, type, attempted, master_chosen_option, master_given_answer, chosen_option_indices }`. |
-| **05_score.json** | `total_score`, `statistics` (total_questions, attempted, correct, wrong, total_marks, total_score), `sections` (by type), `per_question_scores` (master_qno, type, marks, score, attempted). |
+| **04_score.json** | `total_score`, `statistics` (total_questions, attempted, correct, wrong, total_marks, total_score), `sections` (by type), `per_question_scores` (master_qno, type, marks, score, attempted). |
 
 **Logging:** Standard format (timestamp, level, module, message) when `logging.format` is `standard` in config. Default level INFO; use `-v` for DEBUG, `-q` for WARNING only, or `--log-level LEVEL`. Console output: output dir cleared, candidate folders discovered, per-candidate steps (HTML parsed, PDFs found, attempted count, total score), and any errors.
 
@@ -204,8 +203,7 @@ Place `config.yaml` in the project root, or pass `--config path/to/config.yaml`.
 | `output.parsed_response` | `"01_parsed_response.json"` | Filename under `output/<id>/`. |
 | `output.question_paper` | `"02_question_paper.json"` | |
 | `output.answer_key` | `"03_answer_key.json"` | |
-| `output.mapped_attempts` | `"04_mapped_attempts.json"` | |
-| `output.score` | `"05_score.json"` | |
+| `output.score` | `"04_score.json"` | |
 
 ### Logging
 
@@ -256,7 +254,7 @@ GateExtract/
 │       ├── *_files/     # Question/option images
 │       └── *.pdf        # Optional: questionPaper, answerKey
 ├── output/              # Cleared at start of each run; then output/<id>/ per candidate
-│   └── <id>/            # 01_parsed_response.json … 05_score.json
+│   └── <id>/            # 01_parsed_response.json … 04_score.json
 └── src/
     ├── pipeline.py      # Clear output → discover folders → parse HTML → load PDFs → match → score
     ├── html_parser.py   # Parse response HTML (metadata, Chosen Option, Given Answer, options)
@@ -271,7 +269,7 @@ GateExtract/
 1. Load config (`config.yaml` or `--config`).
 2. **Clear output directory** (all contents of `output/` removed).
 3. Discover candidate folders (subdirs of data root that contain at least one `.html`).
-4. For each candidate: parse HTML → build parsed response (response_* + master_* from filenames) → find PDFs → load question paper & answer key → match response to paper by filenames → compute score → write 01–05 JSONs into `output/<id>/`.
+4. For each candidate: parse HTML → build parsed response (response_* + master_* from filenames) → find PDFs → load question paper & answer key → match response to paper by filenames → compute score → write 01–04 JSONs into `output/<id>/`.
 5. Log summary (total score or error per candidate).
 
 ---

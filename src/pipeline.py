@@ -197,8 +197,6 @@ def process_candidate_folder(
     # Step 3: Match response to paper using filenames only (no OCR)
     logger.info("[%s] Step 3: Matching response to paper by image filenames (*<qno>q.png, *<qno><option>.png)", folder_id)
     mapped = match_response_to_paper(parsed, question_paper, answer_key)
-    if out:
-        _write_json(out, "04_mapped_attempts.json", {"mapped_attempts": mapped})
     n_attempted = sum(1 for m in mapped if m.get("attempted"))
     logger.info("[%s]   -> %d/%d questions attempted (from filename mapping)", folder_id, n_attempted, len(mapped))
 
@@ -223,7 +221,7 @@ def process_candidate_folder(
         "score": score_result,
     }
     if out:
-        _write_json(out, "05_score.json", score_result)
+        _write_json(out, "04_score.json", score_result)
 
     return (processed, score_result)
 
@@ -237,7 +235,7 @@ def run_pipeline(
     Process all candidate folders under data_root.
     Uses HTML parsing, PDF parsing, and image filenames only (no OCR).
     Writes to output/<id>/: 01_parsed_response.json, 02_question_paper.json, 03_answer_key.json,
-    04_mapped_attempts.json, 05_score.json (standardized JSON APIs).
+    04_score.json (standardized JSON API).
     Returns list of { folder_id, processed, score_result, success, error? }.
     """
     config = load_config(config_path)
