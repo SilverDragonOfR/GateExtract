@@ -44,21 +44,29 @@ def setup_logging(
             logging.getLogger(name).setLevel(logging.WARNING)
 
 
+def _prog_name() -> str:
+    """Program name for usage/help: main.py when run as script, GateExtract when run as .exe."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).stem  # e.g. GateExtract (no .exe)
+    return "main.py"
+
+
 def main() -> None:
     config = load_config()
     default_data = config.get("paths_data_root", "data")
     default_output = config.get("paths_output_dir", "output")
 
+    prog = _prog_name()
     parser = argparse.ArgumentParser(
-        prog="main.py",
+        prog=prog,
         description="GATE Score Extractor – parse response HTML, match to question paper by filenames, score (no OCR).",
-        epilog="""
+        epilog=f"""
 Examples:
-  %(prog)s
-  %(prog)s data --output results
-  %(prog)s --config my_config.yaml -v
-  %(prog)s --help
-        """.strip() % {"prog": "main.py"},
+  {prog}
+  {prog} data --output results
+  {prog} --config my_config.yaml -v
+  {prog} --help
+        """.strip(),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(

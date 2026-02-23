@@ -12,11 +12,11 @@ import re
 from pathlib import Path
 
 
-# Question: ...<digits>q.png or ...<digits>qv1.png
-QUESTION_PATTERN = re.compile(r"(\d+)q(?:v1)?\.png$", re.I)
+# Question: ...<digits>q.png or ...<digits>qv<int>.png
+QUESTION_PATTERN = re.compile(r"(\d+)q(?:v\d+)?\.png$", re.I)
 
-# Option: ...<digits><single letter A–D>.png
-OPTION_PATTERN = re.compile(r"(\d+)([a-dA-D])\.png$")
+# Option: ...<digits><single letter A–D>.png or ...<digits><letter>v<int>.png
+OPTION_PATTERN = re.compile(r"(\d+)([a-dA-D])(?:v\d+)?\.png$")
 
 
 def get_question_number_from_path(image_path: str | Path) -> int | None:
