@@ -67,6 +67,17 @@ python main.py data -q
 python main.py data --config my_config.yaml --log-file logs/pipeline.log
 ```
 
+### Streamlit UI
+
+A web UI is available in the `streamlit/` folder. From the project root:
+
+```bash
+pip install -r requirements.txt
+streamlit run streamlit/app.py
+```
+
+Then open the URL shown (e.g. http://localhost:8501). In the sidebar, set the **Data folder** (and optional **Output folder** and **Config file**), then click **Run pipeline** to process all candidate folders. Results show total scores per candidate, expandable score details, and a download button for a summary JSON. Output JSONs are written to `output/<candidate_id>/` as with the CLI.
+
 ### Optional: virtual environment
 
 ```bash
@@ -245,6 +256,8 @@ logging:
 ```
 GateExtract/
 ├── main.py      # CLI: python main.py [data] [-o output] [--help]
+├── streamlit/
+│   └── app.py   # Web UI: streamlit run streamlit/app.py
 ├── config.yaml          # Config: paths, pdf, scoring, output, logging (see Config section)
 ├── requirements.txt
 ├── README.md

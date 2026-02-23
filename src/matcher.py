@@ -46,10 +46,20 @@ def match_response_to_paper(
         master_qno = get_question_number_from_path(q_img)
         if master_qno is not None:
             qno_attempted_from_question_img.add(master_qno)
-            logger.debug("Response block %d: question image %s -> master Q%d", r_idx + 1, q_img, master_qno)
+            logger.debug(
+                "Response block %d: question image '%s' maps to paper question number %d.",
+                r_idx + 1,
+                q_img,
+                master_qno,
+            )
         if rq.get("type") == "NAT" and master_qno is not None and rq.get("given_answer") is not None:
             qno_to_nat[master_qno] = rq["given_answer"]
-            logger.debug("Response block %d: NAT given_answer %.2f -> master Q%d", r_idx + 1, rq["given_answer"], master_qno)
+            logger.debug(
+                "Response block %d: NAT numerical answer %.2f mapped to paper question %d.",
+                r_idx + 1,
+                rq["given_answer"],
+                master_qno,
+            )
 
         for opt in rq.get("options", []):
             if not opt.get("selected"):
@@ -66,7 +76,13 @@ def match_response_to_paper(
             if idx not in qno_to_chosen_indices[qno]:
                 qno_to_chosen_indices[qno].append(idx)
                 qno_to_chosen_letters[qno].append(letter)
-            logger.debug("Response block %d: selected option image %s -> master Q%d option %s", r_idx + 1, img_path, qno, letter)
+            logger.debug(
+                "Response block %d: selected option image '%s' maps to paper question %d, option %s.",
+                r_idx + 1,
+                img_path,
+                qno,
+                letter,
+            )
 
     result: list[dict[str, Any]] = []
     for qp in question_paper:
@@ -88,6 +104,6 @@ def match_response_to_paper(
             "chosen_option_indices": chosen_indices,
         })
 
-    logger.info("Mapped %d paper questions; attempted (by filename): %d",
-                len(result), sum(1 for r in result if r["attempted"]))
+    n_attempted = sum(1 for r in result if r["attempted"])
+    logger.info("Mapped %d questions; %d attempted (from filenames).", len(result), n_attempted)
     return result
